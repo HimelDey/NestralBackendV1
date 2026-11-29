@@ -11,4 +11,5 @@ router.post('/refresh',  authMiddleware, AuthController.refresh);
 router.post('/logout', authMiddleware, AuthController.logout);
 router.post('/logout-all', authMiddleware, AuthController.logoutAll);
 router.patch('/profile/:id/update', authMiddleware, uploadProfileImage, AuthController.updateProfile);
+router.post('/onboard-clearance', authMiddleware, AuthController.onboardClearance);
 export default router;

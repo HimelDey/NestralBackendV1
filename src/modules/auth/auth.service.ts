@@ -1,5 +1,7 @@
 import jwt from "jsonwebtoken";
 import User from "./user.model";
+import Lease from "../properties/lease.model";
+import "../properties/property.model";
 import { config } from "../../config";
 import { IUser } from "../../interfaces/user.interface";
 import { toAbsoluteUrl } from "../../utils/file-storage";
@@ -25,6 +27,19 @@ class AuthService {
     });
   }
 
+  private monthsBetween(start: Date, end: Date): number {
+    const months =
+      (end.getFullYear() - start.getFullYear()) * 12 +
+      (end.getMonth() - start.getMonth()) +
+      (end.getDate() >= start.getDate() ? 0 : -1);
+    return Math.max(months, 1);
+  }
+
+  private leaseTermLabel(months: number): string {
+    if (months >= 12 && months % 12 === 0) return `${months / 12}-Year Lease`;
+    return `${months}-Month Lease`;
+  }
+
   async verifyOtp(
     phone: string,
     otp: string,
@@ -38,6 +53,47 @@ class AuthService {
     let userDoc = await User.findOne({ phoneNumber: phone });
     if (!userDoc) {
       userDoc = await User.create({ phoneNumber: phone, roles: [] });
+    }
+
+    const isOwnerOnly =
+      userDoc.roles.includes("propertyOwner") && !userDoc.roles.includes("tenant");
+
+    const activeLease = isOwnerOnly
+      ? null
+      : await Lease.findOne({
+          tenantId: userDoc._id,
+          status: "active",
+        }).populate("propertyId", "streetAddress");
+
+    const populatedProperty = activeLease?.propertyId as unknown as
+      | { _id: { toString: () => string }; streetAddress: string }
+      | null
+      | undefined;
+
+    const property = populatedProperty
+      ? {
+          id: populatedProperty._id.toString(),
+          streetAddress: populatedProperty.streetAddress,
+        }
+      : null;
+
+    const leaseMonths = activeLease
+      ? this.monthsBetween(activeLease.startDate, activeLease.endDate)
+      : 0;
+    const lease = activeLease
+      ? {
+          id: activeLease._id.toString(),
+          monthlyRent: activeLease.monthlyRent,
+          startDate: activeLease.startDate,
+          endDate: activeLease.endDate,
+          durationMonths: leaseMonths,
+          term: this.leaseTermLabel(leaseMonths),
+        }
+      : null;
+      
+    if (activeLease && !userDoc.roles.includes("tenant")) {
+      userDoc.roles.push("tenant");
+      await User.updateOne({ _id: userDoc._id }, { $addToSet: { roles: "tenant" } });
     }
 
     const payload: { id: string; phoneNumber: string; email?: string } = {
@@ -62,11 +118,24 @@ class AuthService {
         lastName: userDoc.lastName ?? null,
         profileImageUrl: userDoc.profileImageUrl ? toAbsoluteUrl(userDoc.profileImageUrl) : null,
         approved: userDoc.approved,
-        verified: isVerifed
+        verified: isVerifed,
+        ...(userDoc.roles.includes("tenant")
+          ? { isOnboarded: userDoc.isOnboarded ?? false }
+          : {}),
+        ...(property ? { property } : {}),
+        ...(lease ? { lease } : {}),
       },
       token: accessToken,
       refreshToken,
     };
+  }
+
+  async completeOnboarding(userId: string) {
+    return User.findOneAndUpdate(
+      { _id: userId, roles: "tenant" },
+      { $set: { isOnboarded: true } },
+      { new: true },
+    );
   }
 
   /**

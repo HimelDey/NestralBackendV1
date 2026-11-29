@@ -6,7 +6,7 @@ const UserSchema = new Schema<IUser>({
     phoneNumber: { type: String, required: true, unique: true, trim: true },
     roles: {
         type: [{ type: String, enum: ['propertyOwner', 'tenant'] satisfies UserRole[] }],
-        default: ['propertyOwner']
+        default: []
     },
     firstName: String,
     lastName: String, 
@@ -14,7 +14,8 @@ const UserSchema = new Schema<IUser>({
     token: { type: String },
     refreshToken: { type: String },
     approved: { type: Boolean, default: false },
-    verified: { type: Boolean, default: false }
+    verified: { type: Boolean, default: false },
+    isOnboarded: { type: Boolean, default: false }
 }, { timestamps: true });
 
 export default mongoose.model<IUser>('User', UserSchema);
