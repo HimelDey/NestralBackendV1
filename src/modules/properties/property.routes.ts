@@ -15,6 +15,10 @@ router.post('/', uploadMultiple.array('images', 10), PropertyController.property
 // Get all properties (scoped to the user; returns an empty list when they have none)
 router.get('/', PropertyController.getPropertiesAll);
 
+// Accessible to the property owner and to the tenant of its active lease
+router.get('/:id', PropertyController.getPropertyById);
+router.get('/:id/lease/documents/:documentId', PropertyController.downloadLeaseDocument);
+
 router.use(propertyOwnerMiddleware);
 
 // Get property details with inspections (must be before generic /:id route)
@@ -23,9 +27,6 @@ router.get('/:id/details', PropertyController.getPropertyDetails);
 // Upload and access property documents
 router.post('/:id/documents', uploadPropertyDocuments, PropertyController.uploadDocuments);
 router.get('/:id/documents/:documentId', PropertyController.downloadDocument);
-
-// Get a single property by ID
-router.get('/:id', PropertyController.getPropertyById);
 
 // Update a property (with multiple images)
 router.put('/:id', uploadMultiple.array('images', 10), PropertyController.updatePropertyById);

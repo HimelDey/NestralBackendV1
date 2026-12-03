@@ -215,7 +215,7 @@ class TenantOnboardService {
         contentType: document.contentType,
         size: document.size,
         uploadedAt: document.uploadedAt,
-        url: `${(process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "")}/api/v1/owner/leases/${savedLease._id.toString()}/documents/${document._id?.toString()}`,
+        url: `${(process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "")}/api/v1/properties/${savedLease.propertyId.toString()}/lease/documents/${document._id?.toString()}`,
       })),
       createdAt: savedLease.createdAt,
       updatedAt: savedLease.updatedAt,

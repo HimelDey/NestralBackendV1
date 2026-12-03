@@ -9,8 +9,8 @@ import {
     buildPropertyDocumentMetadata,
     deletePropertyDocumentUploads,
 } from '../../utils/property-document-storage';
-import { propertyDocumentsRoot } from '../../config/multer.config';
-import PropertyLayout from '../layouts/property-layout.model';
+import { propertyDocumentsRoot, leaseDocumentsRoot } from '../../config/multer.config';
+import { ILeaseDocument } from '../../interfaces/lease.interface';
 import PropertyLayoutService from '../layouts/property-layout.service';
 import Element from '../layouts/element.model';
 import Lease from './lease.model';
@@ -112,7 +112,12 @@ class PropertyService {
      */
     async getPropertiesAll(ownerId: string, status?: string): Promise<any[]> {
         try {
-            const query: Record<string, any> = { ownerId };
+            const activeLeases = await Lease.find({ tenantId: ownerId, status: 'active' }).select('propertyId');
+            const tenantPropertyIds = activeLeases.map(lease => lease.propertyId);
+
+            const query: Record<string, any> = {
+                $or: [{ ownerId }, { _id: { $in: tenantPropertyIds } }]
+            };
             if (status) query.status = status;
 
             const properties = await Property.find(query).sort({ createdAt: -1 });
@@ -125,6 +130,7 @@ class PropertyService {
 
                 return {
                     id: propObj.id,
+                    ownershipType: String(property.ownerId) === String(ownerId) ? 'Owner' : 'Tenant',
                     imageUrl: primaryImg ? primaryImg.url : null,
                     images,
                     address: propObj.streetAddress,
@@ -147,12 +153,21 @@ class PropertyService {
     /**
      * Get a single property by ID with aggregated inspection reports
      */
-    async getPropertyById(propertyId: string, ownerId: string): Promise<any> {
+    async getPropertyById(propertyId: string, userId: string): Promise<any> {
         try {
-            const property = await Property.findOne({ _id: propertyId, ownerId });
+            const property = await Property.findById(propertyId);
             if (!property) {
                 throw new Error('Property not found');
             }
+
+            const isOwner = String(property.ownerId) === String(userId);
+            const lease = isOwner
+                ? null
+                : await Lease.findOne({ propertyId, tenantId: userId, status: 'active' }).lean();
+            if (!isOwner && !lease) {
+                throw new Error('Property not found');
+            }
+            const ownerId = String(property.ownerId);
 
             // Rebuild full URLs from filenames
             const images = this.buildImagesWithFullUrl(property.images ?? []);
@@ -162,29 +177,101 @@ class PropertyService {
 
             // Check if any element exists for this property in elements collection
             const hasLayout = !!(await Element.exists({ propertyId, ownerId }));
-            const tenant = await this.getActiveTenant(propertyId);
-
-            // Fetch and aggregate inspection reports for completed inspections
-            // const inspections = await Inspection.find({
-            //     propertyId: propertyId,
-            //     status: 'completed',
-            //     reportUrl: { $exists: true, $ne: null }
-            // }).select('status reportUrl');
-
-            // // Format inspections with computed effective status
-            // const formattedInspections = formatInspectionsResponse(inspections);
-
             const result = property.toObject();
+            const documents = this.buildPropertyDocumentUrls(propertyId, property.documents ?? []);
+
+            if (lease) {
+                const propertyOwner = await User.findById(ownerId)
+                    .select('firstName lastName phoneNumber profileImageUrl')
+                    .lean();
+                return {
+                    ...result,
+                    documents,
+                    hasLayout,
+                    tenant: 'self',
+                    ownershipType: 'Tenant',
+                    propertyOwner: propertyOwner
+                        ? {
+                              id: String(propertyOwner._id),
+                              firstName: propertyOwner.firstName,
+                              lastName: propertyOwner.lastName,
+                              phoneNumber: propertyOwner.phoneNumber,
+                              profileImageUrl: propertyOwner.profileImageUrl ?? null,
+                          }
+                        : null,
+                    lease: {
+                        id: String(lease._id),
+                        monthlyRent: lease.monthlyRent,
+                        startDate: lease.startDate,
+                        endDate: lease.endDate,
+                        documents: this.buildLeaseDocumentUrls(propertyId, lease.documents ?? []),
+                    },
+                };
+            }
+
+            const tenant = await this.getActiveTenant(propertyId);
             return { 
                 ...result, 
-                documents: this.buildPropertyDocumentUrls(propertyId, property.documents ?? []),
+                documents,
                 hasLayout,
                 tenant,
-                // inspections: formattedInspections
+                ownershipType: 'Owner',
             };
         } catch (error) {
             throw error;
         }
+    }
+
+    private buildLeaseDocumentUrls(
+        propertyId: string,
+        documents: ILeaseDocument[] = []
+    ): Record<string, unknown>[] {
+        const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+        return documents.map(document => ({
+            id: String(document._id),
+            name: document.originalName,
+            contentType: document.contentType,
+            size: document.size,
+            uploadedAt: document.uploadedAt,
+            url: `${baseUrl}/api/v1/properties/${propertyId}/lease/documents/${String(document._id)}`,
+        }));
+    }
+
+    async getLeaseDocumentFile(
+        propertyId: string,
+        userId: string,
+        documentId: string
+    ): Promise<{ path: string; name: string; contentType: string }> {
+        const property = await Property.findById(propertyId).select('ownerId');
+        if (!property) {
+            throw new Error('Property not found');
+        }
+
+        const isOwner = String(property.ownerId) === String(userId);
+        const lease = await Lease.findOne({
+            propertyId,
+            status: 'active',
+            ...(isOwner ? {} : { tenantId: userId }),
+        });
+        if (!lease) {
+            throw new Error('Property not found');
+        }
+
+        const document = lease.documents?.find(item => item._id?.toString() === documentId);
+        if (!document) {
+            throw new Error('Lease document not found');
+        }
+
+        const storageKey = path.basename(document.storageKey);
+        if (storageKey !== document.storageKey) {
+            throw new Error('Invalid lease document storage key');
+        }
+
+        return {
+            path: path.join(leaseDocumentsRoot, storageKey),
+            name: document.originalName,
+            contentType: document.contentType,
+        };
     }
 
     async uploadPropertyDocuments(
