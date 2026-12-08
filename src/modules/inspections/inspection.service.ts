@@ -2,6 +2,7 @@ import Inspection from './inspection.model';
 import InspectionComment from './inspection-comment.model';
 import Property from '../properties/property.model';
 import User from '../auth/user.model';
+import Lease from '../properties/lease.model';
 import { IInspection, IInspectionBase, IInspectionQuery } from '../../interfaces/inspection.interface';
 import { formatInspectionResponse, formatInspectionsResponse, calculateDuration } from '../../utils/inspection-status';
 import { INSPECTION_TYPES } from '../../constants/inspection.constants';
@@ -58,7 +59,13 @@ class InspectionService {
 
             // Keep your existing filters working
             if (propertyId) query.propertyId = propertyId;
-            if (req.user) query.inspectorId = req.user.id;
+            if (req.user) {
+                // Show inspections the user conducts (tenant) or created (owner); $and preserves filter $or/$and
+                query.$and = [
+                    ...(query.$and ?? []),
+                    { $or: [{ inspectorId: req.user.id }, { createdBy: req.user.id }] }
+                ];
+            }
 
             // Date range (merge safely)
             if (startDate || endDate) {
@@ -78,17 +85,31 @@ class InspectionService {
             // Fetch all referenced properties in a single query
             const propertyIds = [...new Set(inspections.map(i => i.propertyId))];
             const properties = await Property.find({ _id: { $in: propertyIds } })
-                .select('_id streetAddress cityTown province');
+                .select('_id streetAddress cityTown province ownerId');
             const propertyMap = new Map(properties.map(p => [p._id.toString(), p]));
+
+            // Fetch all creators in a single query
+            const creatorIds = [...new Set(inspections.map(i => String(i.createdBy)))];
+            const creators = await User.find({ _id: { $in: creatorIds } }).select('_id firstName lastName');
+            const creatorMap = new Map(creators.map(u => [u._id.toString(), u]));
 
             const data = inspections.map(inspection => {
                 const base = formatInspectionResponse(inspection);
                 const property = propertyMap.get(inspection.propertyId.toString());
+                const isCreatedByOtherUser = String(inspection.createdBy) !== String(req.user?.id);
+                const creator = creatorMap.get(String(inspection.createdBy));
                 return {
                     ...base,
+                    ...(isCreatedByOtherUser && creator && {
+                        assignedBy: {
+                            id: creator._id,
+                            name: `${creator.firstName ?? ''} ${creator.lastName ?? ''}`.trim()
+                        }
+                    }),
                     property: property ? {
                         id: property._id,
-                        name: `${property.streetAddress}`
+                        name: `${property.streetAddress}`,
+                        ownershipType: String(property.ownerId) === String(req.user?.id) ? 'Owner' : 'Tenant'
                     } : null
                 };
             });
@@ -289,7 +310,7 @@ class InspectionService {
 
     /**
      * Inspection create page — inspectors for a selected property
-     * Returns owner of the property (tenant will be added here in the future)
+     * Returns the property owner and the tenant of the property's active lease (if any)
      */
     async getFormDataInspectors(propertyId: string, ownerId: string): Promise<any> {
         try {
@@ -313,19 +334,21 @@ class InspectionService {
                 });
             }
 
-            // Future: when tenantId is added to property schema
-            // if (property.tenantId) {
-            //   const tenant = await User.findById(property.tenantId)
-            //     .select('_id firstName lastName')
-            //     .lean();
-            //   if (tenant) {
-            //     inspectors.push({
-            //       id:   tenant._id.toString(),
-            //       name: `${tenant.firstName ?? ''} ${tenant.lastName ?? ''}`.trim(),
-            //       role: 'tenant'
-            //     });
-            //   }
-            // }
+            const activeLease = await Lease.findOne({ propertyId, status: 'active' })
+                .select('tenantId');
+
+            if (activeLease) {
+                const tenant = await User.findById(activeLease.tenantId)
+                    .select('_id firstName lastName');
+
+                if (tenant) {
+                    inspectors.push({
+                        id:   tenant._id.toString(),
+                        name: `${tenant.firstName ?? ''} ${tenant.lastName ?? ''}`.trim(),
+                        role: 'tenant'
+                    });
+                }
+            }
 
             return { inspectors };
         } catch (error) {

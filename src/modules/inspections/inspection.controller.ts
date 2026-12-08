@@ -36,7 +36,7 @@ class InspectionController {
     async getAllInspections(req: Request, res: Response, next: NextFunction) {
         try {
             const result = await InspectionService.getAllInspections(req.query, req);
-            console.log('getAllInspections result:', result); // Debugging line
+    
             res.status(200).json({
                 success: true,
                 ...result
