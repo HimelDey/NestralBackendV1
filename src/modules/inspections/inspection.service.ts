@@ -100,6 +100,7 @@ class InspectionService {
                 const creator = creatorMap.get(String(inspection.createdBy));
                 return {
                     ...base,
+                    currentUserCanInspect: String(inspection.inspectorId) === String(req.user?.id),
                     ...(isCreatedByOtherUser && creator && {
                         assignedBy: {
                             id: creator._id,
