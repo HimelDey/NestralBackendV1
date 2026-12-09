@@ -131,7 +131,7 @@ class InspectionService {
     /**
      * Get a single inspection by ID (enriched for detail page)
      */
-    async getInspectionById(inspectionId: string): Promise<any> {
+    async getInspectionById(inspectionId: string, currentUserId?: string): Promise<any> {
         try {
             const inspection = await Inspection.findById(inspectionId);
             if (!inspection) {
@@ -139,33 +139,52 @@ class InspectionService {
             }
 
             const [property, inspector, comments] = await Promise.all([
-                Property.findById(inspection.propertyId).select('streetAddress'),
+                Property.findById(inspection.propertyId).select('streetAddress bedrooms bathrooms garage ownerId'),
                 User.findById(inspection.inspectorId).select('firstName lastName profileImageUrl'),
                 InspectionComment.find({ inspectionId }).sort({ createdAt: -1 }).lean()
             ]);
 
             const base = formatInspectionResponse(inspection);
             
+            const inspectorSummary = inspector ? {
+                id: inspector._id,
+                name: `${inspector.firstName ?? ''} ${inspector.lastName ?? ''}`.trim(),
+                profileImageUrl: inspector.profileImageUrl ?? null
+            } : null;
+            //checking if the current user is different from the inspector and if the inspection was created by another user
+            const isDifferentInspector = String(inspection.inspectorId) !== String(currentUserId);
+            const isCreatedByOtherUser = String(inspection.createdBy) !== String(currentUserId);
+            const creator = isCreatedByOtherUser
+                ? await User.findById(inspection.createdBy).select('firstName lastName')
+                : null;
+
             let hasLayout = false;
 
             if (property) {
                 hasLayout = !!(await Element.exists({
                     propertyId: property.id
                 }));
-            }          
+            }    
+            const currentUserCanInspect = isDifferentInspector && inspectorSummary ? false : true;      
             return {
                 ...base,
                 duration: calculateDuration(inspection.timeStart, inspection.timeEnd),
+                ...(creator && {
+                    assignedBy: {
+                        id: creator._id,
+                        name: `${creator.firstName ?? ''} ${creator.lastName ?? ''}`.trim()
+                    }
+                }),
                 property: property ? {
                     id: property._id,
-                    address: `${property.streetAddress}`
-                    
+                    address: `${property.streetAddress}`,
+                    bedrooms: `${property.bedrooms}`,
+                    bathrooms: `${property.bathrooms}`,
+                    garage: `${property.garage}`,
+                    ownershipType: String(property.ownerId) === String(currentUserId) ? 'Owner' : 'Tenant'
                 } : null,
-                inspector: inspector ? {
-                    id: inspector._id,
-                    name: `${inspector.firstName ?? ''} ${inspector.lastName ?? ''}`.trim(),
-                    profileImageUrl: inspector.profileImageUrl ?? null
-                } : null,
+                inspector: inspectorSummary,
+                currentUserCanInspect,
                 comments: comments.map((comment: any) => ({
                     id: comment._id,
                     inspectionId: comment.inspectionId,
