@@ -33,10 +33,9 @@ class SpaceController {
 
     async getSpacesByProperty(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
             const propertyId = SpaceController.p(req.params.propertyId);
 
-            const data = await SpaceService.getSpacesByProperty(propertyId, ownerId);
+            const data = await SpaceService.getSpacesByProperty(propertyId);
 
             res.status(200).json({ success: true, data });
         } catch (error) {

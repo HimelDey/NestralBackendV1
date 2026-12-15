@@ -9,7 +9,7 @@ class InspectionElementRecordController {
 
     async getChecklist(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
 
             const data = await InspectionElementRecordService.getChecklist(inspectionId, ownerId);
@@ -25,7 +25,7 @@ class InspectionElementRecordController {
 
     async getSpaceElements(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
             const spaceId = InspectionElementRecordController.p(req.params.spaceId);
 
@@ -46,7 +46,7 @@ class InspectionElementRecordController {
 
     async updateInspectionElement(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
             const elementId = InspectionElementRecordController.p(req.params.elementId);
 
@@ -69,7 +69,7 @@ class InspectionElementRecordController {
 
     async getPhotos(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
             const elementId = InspectionElementRecordController.p(req.params.elementId);
 
@@ -90,7 +90,7 @@ class InspectionElementRecordController {
 
     async uploadPhotos(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
             const elementId = InspectionElementRecordController.p(req.params.elementId);
             const files = (req.files as Express.Multer.File[]) || [];
@@ -119,7 +119,7 @@ class InspectionElementRecordController {
 
     async getProgress(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
 
             const data = await InspectionElementRecordService.getProgress(inspectionId, ownerId);
@@ -135,7 +135,7 @@ class InspectionElementRecordController {
 
     async submitReport(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
 
             const data = await InspectionElementRecordService.submitReport(inspectionId, ownerId);
@@ -151,7 +151,7 @@ class InspectionElementRecordController {
 
     async deletePhoto(req: Request, res: Response, next: NextFunction) {
         try {
-            const ownerId = (req as any).user?.id;
+            const ownerId = (req as any).propertyOwnerId;
             const inspectionId = InspectionElementRecordController.p(req.params.inspectionId);
             const elementId = InspectionElementRecordController.p(req.params.elementId);
             const photoId = InspectionElementRecordController.p(req.params.photoId);

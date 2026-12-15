@@ -7,7 +7,6 @@ import ElementController from './element.controller';
 const router = Router();
 
 router.use(authMiddleware);
-router.use(propertyOwnerMiddleware);
 
 router.get('/properties/:propertyId/elements', ElementController.getElementsByProperty);
 router.get('/spaces/:spaceId/elements', ElementController.getElementsBySpace);

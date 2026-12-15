@@ -14,7 +14,7 @@ export interface IInspectionElementRecord extends Document {
     propertyId: Types.ObjectId;
     spaceId: Types.ObjectId;
     elementId: Types.ObjectId;
-    ownerId: Types.ObjectId;
+    ownerId?: Types.ObjectId;
     notes?: string | null;
     condition?: string | null;
     comment?: string | null;
