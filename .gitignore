@@ -38,7 +38,7 @@ uploads/
 uploads/**
 private_uploads/
 private_uploads/**
-
+reports/
 # -------------------
 # Coverage & testing
 # -------------------
