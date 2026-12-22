@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware } from '../../middlewares/auth.middleware';
+import { inspectionInspectorMiddleware } from '../../middlewares/inspection-inspector.middleware';
 import { inspectionUpload } from '../../config/multer.config';
 import InspectionController from './inspection.controller';
 import InspectionElementRecordController from './inspection-element-record.controller';
@@ -11,14 +12,17 @@ router.use(authMiddleware);
 router.get('/form-data', InspectionController.getFormData);
 router.get('/form-data/inspectors', InspectionController.getFormDataInspectors);
 
-router.get('/:inspectionId/checklist', InspectionElementRecordController.getChecklist);
-router.get('/:inspectionId/progress', InspectionElementRecordController.getProgress);
-router.post('/:inspectionId/report/submit', InspectionElementRecordController.submitReport);
-router.get('/:inspectionId/spaces/:spaceId/elements', InspectionElementRecordController.getSpaceElements);
-router.patch('/:inspectionId/elements/:elementId', InspectionElementRecordController.updateInspectionElement);
-router.get('/:inspectionId/elements/:elementId/photos', InspectionElementRecordController.getPhotos);
+const inspector = inspectionInspectorMiddleware;
+
+router.get('/:inspectionId/checklist', inspector, InspectionElementRecordController.getChecklist);
+router.get('/:inspectionId/progress', inspector, InspectionElementRecordController.getProgress);
+router.post('/:inspectionId/report/submit', inspector, InspectionElementRecordController.submitReport);
+router.get('/:inspectionId/spaces/:spaceId/elements', inspector, InspectionElementRecordController.getSpaceElements);
+router.patch('/:inspectionId/elements/:elementId', inspector, InspectionElementRecordController.updateInspectionElement);
+router.get('/:inspectionId/elements/:elementId/photos', inspector, InspectionElementRecordController.getPhotos);
 router.post(
     '/:inspectionId/elements/:elementId/photos',
+    inspector,
     inspectionUpload.array('photos', 10),
     InspectionElementRecordController.uploadPhotos
 );
@@ -28,11 +32,13 @@ router.post(
 );
 router.delete(
     '/:inspectionId/elements/:elementId/photos/:photoId',
+    inspector,
     InspectionElementRecordController.deletePhoto
 );
 
 router.get(
     '/:inspectionId/set-status-ongoing',
+    inspector,
     InspectionElementRecordController.setStatusOngoing
 );
 

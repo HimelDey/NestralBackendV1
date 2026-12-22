@@ -20,13 +20,12 @@ class InspectionElementRecordService {
 
     const propertyId = (inspection as any).propertyId;
 
-    const spaces = await Space.find({ propertyId, ownerId }).sort({ order: 1 });
-    const elements = await Element.find({ propertyId, ownerId }).sort({
+    const spaces = await Space.find({ propertyId }).sort({ order: 1 });
+    const elements = await Element.find({ propertyId }).sort({
       order: 1,
     });
     const records = await InspectionElementRecord.find({
-      inspectionId,
-      ownerId,
+      inspectionId
     });
 
     const recordMap = new Map<string, any>();
@@ -177,7 +176,7 @@ class InspectionElementRecordService {
       throw new Error("Inspection not found");
     }
 
-    const element = await Element.findOne({ _id: elementId, ownerId });
+    const element = await Element.findOne({ _id: elementId });
     if (!element) {
       if (hasPhotos)
         deleteInspectionImagesByFilename(files.map((f) => f.filename));

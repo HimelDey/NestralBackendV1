@@ -1,4 +1,6 @@
 import Space from './space.model';
+import Property from '../properties/property.model';
+import Lease from '../properties/lease.model';
 
 class SpaceService {
     async createSpace(propertyId: string, layoutId: string, ownerId: string, name: string): Promise<any> {
@@ -17,8 +19,8 @@ class SpaceService {
         return space;
     }
 
-    async getSpacesByProperty(propertyId: string, ownerId: string): Promise<any[]> {
-        const spaces = await Space.find({ propertyId, ownerId }).sort({ order: 1 });
+    async getSpacesByProperty(propertyId: string): Promise<any[]> {
+        const spaces = await Space.find({ propertyId }).sort({ order: 1 });
         return spaces;
     }
 

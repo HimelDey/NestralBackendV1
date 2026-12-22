@@ -78,6 +78,30 @@ class PropertyController {
     }
 
     /**
+     * Download a lease document (property owner or active tenant)
+     */
+    async downloadLeaseDocument(req: Request, res: Response, next: NextFunction) {
+        try {
+            const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+            const documentId = Array.isArray(req.params.documentId)
+                ? req.params.documentId[0]
+                : req.params.documentId;
+            const userId = (req as any).user?.id;
+            if (!userId) {
+                return res.status(401).json({ success: false, message: 'User not authenticated' });
+            }
+
+            const document = await PropertyService.getLeaseDocumentFile(id, userId, documentId);
+            res.setHeader('Content-Type', document.contentType);
+            res.download(document.path, document.name, error => {
+                if (error) next(error);
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    /**
      * Upload documents for a property
      */
     async uploadDocuments(req: Request, res: Response, next: NextFunction) {
