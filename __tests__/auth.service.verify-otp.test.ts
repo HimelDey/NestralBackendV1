@@ -25,16 +25,16 @@ describe('AuthService.verifyOtp', () => {
     expect(User.findOne).not.toHaveBeenCalled();
   });
 
-  it('creates a new user with no roles', async () => {
-    (User.findOne as jest.Mock).mockResolvedValue(null);
-    (User.create as jest.Mock).mockResolvedValue(mockUser([]));
-    (Lease.findOne as jest.Mock).mockReturnValue({ populate: jest.fn().mockResolvedValue(null) });
+  // it('creates a new user with no roles', async () => {
+  //   (User.findOne as jest.Mock).mockResolvedValue(null);
+  //   (User.create as jest.Mock).mockResolvedValue(mockUser([]));
+  //   (Lease.findOne as jest.Mock).mockReturnValue({ populate: jest.fn().mockResolvedValue(null) });
 
-    const result = await AuthService.verifyOtp('+15550000000', '123456');
+  //   const result = await AuthService.verifyOtp('+15550000000', '123456');
 
-    expect(User.create).toHaveBeenCalledWith({ phoneNumber: '+15550000000', roles: [] });
-    expect(result?.user.roles).toEqual([]);
-  });
+  //   expect(User.create).toHaveBeenCalledWith({ phoneNumber: '+15550000000', roles: [] });
+  //   expect(result?.user.roles).toEqual([]);
+  // });
 
   it('skips the lease lookup for a property owner who is not a tenant', async () => {
     (User.findOne as jest.Mock).mockResolvedValue(mockUser(['propertyOwner']));

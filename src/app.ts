@@ -1,4 +1,4 @@
-import express, { Application, Request, Response } from 'express';
+import express, { Application, Request, Response, Router } from 'express';
 import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -12,27 +12,53 @@ import elementRoutes from './modules/layouts/element.routes';
 import spaceRoutes from './modules/layouts/space.routes';
 import inspectionRoutes from './modules/inspections/inspection.routes';
 
-const app: Application = express();
+const API_PREFIX = '/api/v1';
 
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev'));
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
-app.use('/reports', express.static(path.join(process.cwd(), 'reports')));
+const STATIC_DIRS = ['uploads', 'reports'] as const;
 
-app.get('/', (req: Request, res: Response) => {
-    res.json({ message: 'Welcome to Nestral Backend API' });
-});
+const API_ROUTES: ReadonlyArray<[string, Router]> = [
+    ['/auth', authRoutes],
+    ['/properties', propertyRoutes],
+    ['/owner', tenantOnboardRoutes],
+    ['/property-layouts', propertyLayoutRoutes],
+    ['/elements', elementRoutes],
+    ['/spaces', spaceRoutes],
+    ['/inspections', inspectionRoutes],
+];
 
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/properties', propertyRoutes);
-app.use('/api/v1/owner', tenantOnboardRoutes);
-app.use('/api/v1/property-layouts', propertyLayoutRoutes);
-app.use('/api/v1/elements', elementRoutes);
-app.use('/api/v1/spaces', spaceRoutes);
-app.use('/api/v1/inspections', inspectionRoutes);
-app.use(errorHandler);
+const registerMiddlewares = (app: Application): void => {
+    app.use(helmet());
+    app.use(cors());
+    app.use(express.json());
+    app.use(express.urlencoded({ extended: true }));
+    app.use(morgan('dev'));
+};
+
+const registerStaticAssets = (app: Application): void => {
+    STATIC_DIRS.forEach((dir) => {
+        app.use(`/${dir}`, express.static(path.join(process.cwd(), dir)));
+    });
+};
+
+const registerRoutes = (app: Application): void => {
+    app.get('/', (_req: Request, res: Response) => {
+        res.json({ message: 'Welcome to Nestral Backend API' });
+    });
+
+    API_ROUTES.forEach(([route, router]) => app.use(`${API_PREFIX}${route}`, router));
+};
+
+export const createApp = (): Application => {
+    const app = express();
+
+    registerMiddlewares(app);
+    registerStaticAssets(app);
+    registerRoutes(app);
+    app.use(errorHandler);
+
+    return app;
+};
+
+const app = createApp();
 
 export default app;
